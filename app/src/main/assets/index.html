@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseLog v2 — Multi-Tracker &amp; Custom Schedule Logger</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    /* Hide scrollbar for horizontal group pills on mobile */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500 selection:text-white">
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-container" class="fixed bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 pointer-events-none max-w-sm ml-auto"></div>
+
+  <!-- Custom Modal Dialog (Replaces alert / confirm / prompt) -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <h3 id="modal-title" class="text-lg font-semibold text-slate-900 dark:text-white mb-1.5">Confirm</h3>
+      <p id="modal-message" class="text-sm text-slate-600 dark:text-slate-400 mb-4"></p>
+      <div id="modal-input-wrapper" class="hidden mb-4">
+        <input id="modal-input" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="modal-cancel" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition">Cancel</button>
+        <button id="modal-confirm" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Container -->
+  <div class="max-w-3xl mx-auto px-4 pt-4 pb-24 sm:pb-12">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-3 mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/25">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-9 4 18 3-9h4" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">PulseLog</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">v2</span>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Multi-Group Pattern, Habit &amp; Journal Tracker</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="total-logs-pill" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+          0 entries
+        </span>
+        <button id="theme-toggle-btn" title="Toggle Dark/Light Theme" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Scheduler Status & Next Reminder Bar -->
+    <section class="mb-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm">
+      <!-- Active Due Alarm Banner (Appears when any Tracker Group triggers) -->
+      <div id="due-alarm-banner" class="hidden mb-3 p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-2.5">
+          <span class="mt-1 sm:mt-0 inline-block w-3 h-3 rounded-full bg-amber-500 animate-ping shrink-0"></span>
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Reminder Due Now</div>
+            <div id="due-alarm-title" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Daily Habit</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 self-end sm:self-center">
+          <button id="due-open-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm transition">
+            Answer Now →
+          </button>
+          <button id="due-dismiss-btn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition">
+            Dismiss
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+          <div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Next Scheduled Reminder</div>
+            <div id="next-reminder-summary" class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+              Calculating...
+            </div>
+          </div>
+        </div>
+
+        <button id="enable-alarm-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-indigo-600 hover:text-white dark:bg-slate-800 dark:hover:bg-indigo-600 text-slate-700 dark:text-slate-200 transition flex items-center justify-center gap-1.5 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="alarm-btn-label">Test Alarm &amp; Enable Sound</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Dismissible Mobile/Offline Tip Banner -->
+    <div id="tip-banner" class="mb-5 px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300">
+      <div class="flex items-center gap-2">
+        <span class="text-indigo-600 dark:text-indigo-400 font-bold">Tip:</span>
+        <span>Add this page to your phone's <strong>Home Screen</strong> for app-like access. Keep the tab open for live chime alerts, or pair fixed times with your phone's Clock alarm.</span>
+      </div>
+      <button id="dismiss-tip-btn" type="button" title="Dismiss tip" class="p-1 rounded-lg hover:bg-indigo-500/20 text-slate-500 dark:text-slate-400 shrink-0">✕</button>
+    </div>
+
+    <!-- Navigation Bar (Bottom Sticky on Mobile, Top Segmented on Desktop) -->
+    <nav class="fixed bottom-0 left-0 right-0 sm:static z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md sm:bg-transparent sm:dark:bg-transparent border-t sm:border-t-0 border-slate-200 dark:border-slate-800 px-3 py-2 sm:p-0 sm:mb-5">
+      <div class="max-w-3xl mx-auto grid grid-cols-3 gap-2 sm:bg-slate-200/70 sm:dark:bg-slate-900 sm:p-1.5 sm:rounded-2xl sm:border sm:border-slate-200 sm:dark:border-slate-800">
+        <button data-tab="checkin" type="button" class="nav-tab-btn flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+          <span>Check-In</span>
+        </button>
+        <button data-tab="trackers" type="button" class="nav-tab-btn flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span>Trackers &amp; Schedules</span>
+        </button>
+        <button data-tab="export" type="button" class="nav-tab-btn flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-semibold transition">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Export &amp; .txt</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: CHECK-IN SCREEN                                    -->
+    <!-- ========================================================= -->
+    <main id="panel-checkin" class="tab-panel space-y-5">
+      <!-- Tracker Group Selector Pills -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="checkin-group-pills">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Active Group Check-In Card -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-wrap items-start sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="active-checkin-group-name" class="text-base sm:text-lg font-bold">Daily Habit</h2>
+              <span id="active-checkin-schedule-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"></span>
+            </div>
+            <p id="active-checkin-last-time" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Last logged: Never</p>
+          </div>
+          <div id="live-clock-badge" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono font-medium text-slate-700 dark:text-slate-300">
+            --:--
+          </div>
+        </div>
+
+        <form id="checkin-form" class="space-y-4">
+          <div id="checkin-questions-list" class="space-y-4">
+            <!-- Dynamically rendered questions for the selected tracker group -->
+          </div>
+
+          <button type="submit" class="w-full py-3.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-semibold text-sm sm:text-base shadow-lg shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <span id="checkin-submit-label">Save Check-In</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Recent Entries for Selected Group -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="recent-entries-heading" class="text-sm sm:text-base font-bold">Recent Logs</h3>
+          <span id="group-entry-count-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 total</span>
+        </div>
+        <div id="recent-entries-list" class="space-y-3">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: TRACKERS & SCHEDULES MANAGER                       -->
+    <!-- ========================================================= -->
+    <main id="panel-trackers" class="tab-panel hidden space-y-5">
+      <!-- Create New Tracker Group Card -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm">
+        <h2 class="text-base sm:text-lg font-bold mb-1">Create New Tracker Group</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Add categories like <em>"Daily Habit"</em>, <em>"Daily Journal (Highlights of the Day)"</em>, or <em>"Evening Review"</em>—each with its own questions and custom schedule.</p>
+        <form id="create-group-form" class="flex flex-col sm:flex-row gap-2.5">
+          <input id="new-group-name-input" type="text" required placeholder="e.g., Daily Journal or Focus Check" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition shrink-0">
+            + Create Tracker Group
+          </button>
+        </form>
+      </div>
+
+      <!-- List of Configured Tracker Groups -->
+      <div id="tracker-groups-container" class="space-y-5">
+        <!-- Populated dynamically with Schedule Config + Questions Manager per Group -->
+      </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: TWO-LEVEL .TXT EXPORT & BACKUP                     -->
+    <!-- ========================================================= -->
+    <main id="panel-export" class="tab-panel hidden space-y-5">
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">Extract Data to .txt File</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Export an entire tracker group (all 5–10 questions together) OR extract a single specific question across multiple days.</p>
+        </div>
+
+        <!-- 3-Step Extraction Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <!-- Step 1: Select Tracker Group -->
+          <div>
+            <label for="export-group-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">1. Tracker Group</label>
+            <select id="export-group-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </select>
+          </div>
+
+          <!-- Step 2: All Questions vs Specific Question -->
+          <div>
+            <label for="export-question-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">2. Question Scope</label>
+            <select id="export-question-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">All Questions in Group</option>
+            </select>
+          </div>
+
+          <!-- Step 3: Date Range -->
+          <div>
+            <label for="export-range-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">3. Date Range</label>
+            <select id="export-range-select" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="30">Last 30 Days</option>
+              <option value="7">Last 7 Days</option>
+              <option value="90">Last 90 Days</option>
+              <option value="ALL">All Time</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Live Plain-Text Preview -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live .txt File Preview</span>
+            <span id="export-count-label" class="text-xs font-medium text-indigo-600 dark:text-indigo-400">0 matching records</span>
+          </div>
+          <pre id="txt-preview-box" class="w-full h-64 overflow-auto p-3.5 rounded-xl bg-slate-950 text-emerald-400 font-mono text-xs leading-relaxed border border-slate-800 whitespace-pre-wrap"></pre>
+        </div>
+
+        <!-- Download & Copy Buttons -->
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="download-txt-btn" type="button" class="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Download .txt File</span>
+          </button>
+          <button id="copy-txt-btn" type="button" class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-sm transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <span>Copy Text</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Full Device JSON Backup & Restore -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm space-y-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">Full Device Backup &amp; Restore (.json)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">All groups, schedules, and logs are saved locally in your browser. Export a `.json` backup regularly so you can restore anytime—even from PulseLog v1 backups.</p>
+        </div>
+        <div class="flex flex-wrap gap-2.5 pt-1">
+          <button id="export-json-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+            </svg>
+            <span>Export Full Backup (.json)</span>
+          </button>
+          <label class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Restore Backup (.json)</span>
+            <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    /**
+     * PulseLog v2 — Multi-Tracker Group, Custom Scheduler (Interval & One-Time), and Two-Level .txt Exporter
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'pulselog_v2_state';
+      const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const MOOD_CHIPS = ['1 - Rough', '2 - Low', '3 - Okay', '4 - Good', '5 - Great'];
+      const ENERGY_CHIPS = ['1 - Drained', '2 - Tired', '3 - Steady', '4 - Focused', '5 - Peak'];
+
+      // Default 2 Tracker Groups demonstrating Interval & One-Time modes
+      function createDefaultGroups() {
+        return [
+          {
+            id: 'grp_daily_habit',
+            name: 'Daily Habit',
+            schedule: {
+              enabled: true,
+              mode: 'interval', // 'interval' | 'onetime'
+              intervalHours: 2,
+              intervalMinutes: 0,
+              startTime: '08:00',
+              endTime: '22:00',
+              oneTime: '10:00',
+              days: [0, 1, 2, 3, 4, 5, 6] // 0=Sun .. 6=Sat
+            },
+            questions: [
+              { id: 'q_dh_1', text: 'What have I been doing since the last check-in?', type: 'text' },
+              { id: 'q_dh_2', text: 'How was my mood? (1-5 + note)', type: 'mood' },
+              { id: 'q_dh_3', text: 'What is my energy & focus level?', type: 'energy' },
+              { id: 'q_dh_4', text: 'Did I get distracted or follow my priority?', type: 'text' },
+              { id: 'q_dh_5', text: 'What triggered my current state?', type: 'text' }
+            ]
+          },
+          {
+            id: 'grp_daily_journal',
+            name: 'Daily Journal (Highlights of the Day)',
+            schedule: {
+              enabled: true,
+              mode: 'onetime',
+              intervalHours: 2,
+              intervalMinutes: 0,
+              startTime: '09:00',
+              endTime: '21:00',
+              oneTime: '20:00', // 8:00 PM
+              days: [0, 1, 2, 3, 4, 5, 6]
+            },
+            questions: [
+              { id: 'q_dj_1', text: 'What were the main highlights and lessons of today?', type: 'text' }
+            ]
+          }
+        ];
+      }
+
+      // Application State
+      let appState = {
+        groups: [],
+        entries: [], // { id, groupId, groupName, timestampMs, date, time, fullTimestamp, answers: { qId: { questionText, answer } } }
+        activeCheckinGroupId: 'grp_daily_habit',
+        theme: 'dark',
+        tipDismissed: false,
+        lastTriggeredKeys: {}, // { "groupId_YYYY-MM-DD_HH:MM": true } prevents double-firing in same minute
+        activeDueGroupId: null
+      };
+
+      // =========================================================
+      // 1. PERSISTENCE (LOAD & SAVE)
+      // =========================================================
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            appState.groups = Array.isArray(parsed.groups) && parsed.groups.length > 0 ? parsed.groups : createDefaultGroups();
+            appState.entries = Array.isArray(parsed.entries) ? parsed.entries : [];
+            appState.activeCheckinGroupId = parsed.activeCheckinGroupId || appState.groups[0].id;
+            appState.theme = parsed.theme || 'dark';
+            appState.tipDismissed = Boolean(parsed.tipDismissed);
+            appState.lastTriggeredKeys = parsed.lastTriggeredKeys || {};
+          } else {
+            appState.groups = createDefaultGroups();
+            appState.activeCheckinGroupId = appState.groups[0].id;
+          }
+        } catch (err) {
+          console.error('Failed to load state:', err);
+          appState.groups = createDefaultGroups();
+          appState.activeCheckinGroupId = appState.groups[0].id;
+        }
+
+        if (!appState.groups.some(g => g.id === appState.activeCheckinGroupId)) {
+          appState.activeCheckinGroupId = appState.groups[0]?.id || null;
+        }
+
+        applyTheme(appState.theme);
+        if (appState.tipDismissed) {
+          document.getElementById('tip-banner').classList.add('hidden');
+        }
+      }
+
+      function saveState() {
+        try {
+          // Prune old trigger keys beyond 50 entries to keep storage tidy
+          const keys = Object.keys(appState.lastTriggeredKeys);
+          if (keys.length > 50) {
+            const trimmed = {};
+            keys.slice(-30).forEach(k => { trimmed[k] = true; });
+            appState.lastTriggeredKeys = trimmed;
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            groups: appState.groups,
+            entries: appState.entries,
+            activeCheckinGroupId: appState.activeCheckinGroupId,
+            theme: appState.theme,
+            tipDismissed: appState.tipDismissed,
+            lastTriggeredKeys: appState.lastTriggeredKeys
+          }));
+        } catch (err) {
+          showToast('Browser storage is full! Please export a JSON backup.', 'error');
+        }
+      }
+
+      // =========================================================
+      // 2. HELPERS (DATE, TIME, AUDIO CHIME, MODAL, TOAST)
+      // =========================================================
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function formatDateParts(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = pad2(dateObj.getMonth() + 1);
+        const d = pad2(dateObj.getDate());
+        const hh = pad2(dateObj.getHours());
+        const mm = pad2(dateObj.getMinutes());
+        return {
+          date: `${y}-${m}-${d}`,
+          time: `${hh}:${mm}`,
+          full: `${y}-${m}-${d} ${hh}:${mm}`,
+          dayOfWeek: dateObj.getDay(),
+          minutesSinceMidnight: dateObj.getHours() * 60 + dateObj.getMinutes()
+        };
+      }
+
+      function timeStrToMinutes(hhmm) {
+        if (!hhmm || !hhmm.includes(':')) return 0;
+        const [h, m] = hhmm.split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      }
+
+      function formatMinutesTo12h(hhmm) {
+        if (!hhmm || !hhmm.includes(':')) return hhmm;
+        const [h, m] = hhmm.split(':').map(Number);
+        const suffix = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 === 0 ? 12 : h % 12;
+        return `${h12}:${pad2(m)} ${suffix}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-slate-900 dark:bg-indigo-600 border border-slate-700 dark:border-indigo-500'} text-white px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium pointer-events-auto transition-all duration-200 opacity-0 translate-y-1`;
+        el.textContent = msg;
+        container.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-1'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-1');
+          setTimeout(() => el.remove(), 220);
+        }, 3000);
+      }
+
+      function openModal({ title, message, showInput = false, defaultValue = '', confirmText = 'Confirm', onConfirm }) {
+        const backdrop = document.getElementById('modal-backdrop');
+        const titleEl = document.getElementById('modal-title');
+        const msgEl = document.getElementById('modal-message');
+        const inputWrap = document.getElementById('modal-input-wrapper');
+        const inputEl = document.getElementById('modal-input');
+        const cancelBtn = document.getElementById('modal-cancel');
+        const confirmBtn = document.getElementById('modal-confirm');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        confirmBtn.textContent = confirmText;
+
+        if (showInput) {
+          inputWrap.classList.remove('hidden');
+          inputEl.value = defaultValue;
+        } else {
+          inputWrap.classList.add('hidden');
+        }
+
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+        if (showInput) setTimeout(() => inputEl.focus(), 50);
+
+        const close = () => {
+          backdrop.classList.add('hidden');
+          backdrop.classList.remove('flex');
+          cancelBtn.onclick = null;
+          confirmBtn.onclick = null;
+        };
+
+        cancelBtn.onclick = close;
+        confirmBtn.onclick = () => {
+          const val = inputEl.value;
+          close();
+          if (onConfirm) onConfirm(val);
+        };
+      }
+
+      // Synthesized Gentle Chime via Web Audio API (No external files needed)
+      function playAlarmChime() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const freqs = [523.25, 659.25, 783.99, 1046.5];
+          freqs.forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, ctx.currentTime + idx * 0.14);
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + idx * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.14 + 0.6);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + idx * 0.14);
+            osc.stop(ctx.currentTime + idx * 0.14 + 0.65);
+          });
+        } catch (e) {
+          console.warn('Audio chime blocked until user interaction:', e);
+        }
+      }
+
+      function requestNotificationPermissionIfNeeded() {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission();
+        }
+      }
+
+      function sendGroupBrowserNotification(group) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        try {
+          const notif = new Notification(`PulseLog: ${group.name}`, {
+            body: `Time to answer your ${group.questions.length} question(s) for "${group.name}". Tap to open!`,
+            tag: `pulselog_${group.id}`
+          });
+          notif.onclick = () => {
+            window.focus();
+            jumpToGroupCheckin(group.id);
+            notif.close();
+          };
+        } catch (e) {
+          console.warn('Notification error:', e);
+        }
+      }
+
+      // =========================================================
+      // 3. LIVE SCHEDULER ENGINE (INTERVAL & ONE-TIME PER GROUP)
+      // =========================================================
+      function describeGroupSchedule(sched) {
+        if (!sched || !sched.enabled) return 'Reminders Off';
+        const daysLabel = sched.days.length === 7
+          ? 'Every day'
+          : sched.days.length === 0
+            ? 'No days selected'
+            : sched.days.map(d => DAY_NAMES[d]).join(', ');
+
+        if (sched.mode === 'onetime') {
+          return `One-Time • ${formatMinutesTo12h(sched.oneTime)} (${daysLabel})`;
+        } else {
+          const h = Number(sched.intervalHours) || 0;
+          const m = Number(sched.intervalMinutes) || 0;
+          const stepStr = h > 0 && m > 0 ? `${h}h ${m}m` : h > 0 ? `${h}h` : `${m}m`;
+          return `Every ${stepStr} (${formatMinutesTo12h(sched.startTime)}–${formatMinutesTo12h(sched.endTime)} • ${daysLabel})`;
+        }
+      }
+
+      /**
+       * Computes the next upcoming trigger Date object for a given group within the next 7 days
+       */
+      function getNextTriggerDateForGroup(group, nowDate) {
+        const sched = group.schedule;
+        if (!sched || !sched.enabled || !Array.isArray(sched.days) || sched.days.length === 0) {
+          return null;
+        }
+
+        // Check today (dayOffset = 0) through next 7 days
+        for (let dayOffset = 0; dayOffset <= 7; dayOffset++) {
+          const candidateDay = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() + dayOffset);
+          const dow = candidateDay.getDay();
+          if (!sched.days.includes(dow)) continue;
+
+          if (sched.mode === 'onetime') {
+            const targetMins = timeStrToMinutes(sched.oneTime);
+            const triggerTime = new Date(candidateDay.getFullYear(), candidateDay.getMonth(), candidateDay.getDate(), Math.floor(targetMins / 60), targetMins % 60, 0);
+            if (triggerTime.getTime() > nowDate.getTime()) {
+              return triggerTime;
+            }
+          } else {
+            // Interval mode inside [startTime, endTime]
+            const stepMins = Math.max(1, (Number(sched.intervalHours) || 0) * 60 + (Number(sched.intervalMinutes) || 0));
+            const startMins = timeStrToMinutes(sched.startTime);
+            const endMins = timeStrToMinutes(sched.endTime);
+            if (endMins < startMins) continue;
+
+            // Slots start at startMins + stepMins (or startMins if step covers it; let's trigger at startMins + k*stepMins for k >= 1, plus startMins if desired—using k >= 1 so a 2h interval starting at 08:00 rings at 10:00, 12:00, 14:00...)
+            for (let m = startMins + stepMins; m <= endMins; m += stepMins) {
+              const triggerTime = new Date(candidateDay.getFullYear(), candidateDay.getMonth(), candidateDay.getDate(), Math.floor(m / 60), m % 60, 0);
+              if (triggerTime.getTime() > nowDate.getTime()) {
+                return triggerTime;
+              }
+            }
+          }
+        }
+        return null;
+      }
+
+      function checkSchedulesAndUpdateCountdown() {
+        const now = new Date();
+        const parts = formatDateParts(now);
+        document.getElementById('live-clock-badge').textContent = parts.full;
+
+        let earliestNext = null;
+        let earliestGroup = null;
+
+        appState.groups.forEach(group => {
+          const sched = group.schedule;
+          if (!sched || !sched.enabled || !sched.days.includes(parts.dayOfWeek)) return;
+
+          // 1. Check if this exact minute is a scheduled trigger
+          let isDueNow = false;
+          if (sched.mode === 'onetime') {
+            if (parts.time === sched.oneTime) {
+              isDueNow = true;
+            }
+          } else {
+            const stepMins = Math.max(1, (Number(sched.intervalHours) || 0) * 60 + (Number(sched.intervalMinutes) || 0));
+            const startMins = timeStrToMinutes(sched.startTime);
+            const endMins = timeStrToMinutes(sched.endTime);
+            const curMins = parts.minutesSinceMidnight;
+            if (curMins > startMins && curMins <= endMins && (curMins - startMins) % stepMins === 0) {
+              isDueNow = true;
+            }
+          }
+
+          if (isDueNow) {
+            const triggerKey = `${group.id}_${parts.date}_${parts.time}`;
+            if (!appState.lastTriggeredKeys[triggerKey]) {
+              appState.lastTriggeredKeys[triggerKey] = true;
+              saveState();
+              fireGroupAlarm(group);
+            }
+          }
+
+          // 2. Find next upcoming trigger for top status bar
+          const nextDt = getNextTriggerDateForGroup(group, now);
+          if (nextDt && (!earliestNext || nextDt.getTime() < earliestNext.getTime())) {
+            earliestNext = nextDt;
+            earliestGroup = group;
+          }
+        });
+
+        const summaryEl = document.getElementById('next-reminder-summary');
+        if (earliestNext && earliestGroup) {
+          const diffMs = earliestNext.getTime() - now.getTime();
+          const totalSecs = Math.max(0, Math.floor(diffMs / 1000));
+          const hrs = Math.floor(totalSecs / 3600);
+          const mins = Math.floor((totalSecs % 3600) / 60);
+          const secs = totalSecs % 60;
+          const countdownStr = `${pad2(hrs)}h ${pad2(mins)}m ${pad2(secs)}s`;
+          const timeLabel = formatMinutesTo12h(`${pad2(earliestNext.getHours())}:${pad2(earliestNext.getMinutes())}`);
+          summaryEl.innerHTML = `<span class="text-indigo-600 dark:text-indigo-400">${escapeHtml(earliestGroup.name)}</span> in <span class="font-mono">${countdownStr}</span> <span class="text-xs font-normal text-slate-500 dark:text-slate-400">(${DAY_NAMES[earliestNext.getDay()]} ${timeLabel})</span>`;
+        } else {
+          summaryEl.textContent = 'No active reminders scheduled';
+        }
+      }
+
+      function fireGroupAlarm(group) {
+        appState.activeDueGroupId = group.id;
+        document.getElementById('due-alarm-title').textContent = `${group.name} (${group.questions.length} question${group.questions.length === 1 ? '' : 's'})`;
+        document.getElementById('due-alarm-banner').classList.remove('hidden');
+        playAlarmChime();
+        sendGroupBrowserNotification(group);
+      }
+
+      function jumpToGroupCheckin(groupId) {
+        if (appState.groups.some(g => g.id === groupId)) {
+          appState.activeCheckinGroupId = groupId;
+          saveState();
+        }
+        document.getElementById('due-alarm-banner').classList.add('hidden');
+        switchTab('checkin');
+      }
+
+      document.getElementById('due-open-btn').addEventListener('click', () => {
+        if (appState.activeDueGroupId) {
+          jumpToGroupCheckin(appState.activeDueGroupId);
+        }
+      });
+
+      document.getElementById('due-dismiss-btn').addEventListener('click', () => {
+        document.getElementById('due-alarm-banner').classList.add('hidden');
+      });
+
+      document.getElementById('enable-alarm-btn').addEventListener('click', () => {
+        requestNotificationPermissionIfNeeded();
+        playAlarmChime();
+        showToast('Sound & Notifications enabled! Chime tested.');
+      });
+
+      // =========================================================
+      // 4. THEME & TAB SWITCHING
+      // =========================================================
+      function applyTheme(theme) {
+        if (theme === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+      }
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
+        applyTheme(appState.theme);
+        saveState();
+      });
+
+      document.getElementById('dismiss-tip-btn').addEventListener('click', () => {
+        appState.tipDismissed = true;
+        document.getElementById('tip-banner').classList.add('hidden');
+        saveState();
+      });
+
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tabId;
+          if (active) {
+            btn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+            btn.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+          } else {
+            btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+            btn.classList.add('text-slate-600', 'dark:text-slate-400', 'hover:bg-slate-100', 'dark:hover:bg-slate-800');
+          }
+        });
+
+        if (tabId === 'checkin') {
+          renderCheckinScreen();
+        } else if (tabId === 'trackers') {
+          renderTrackerGroupsManager();
+        } else if (tabId === 'export') {
+          populateExportSelectors();
+          refreshTxtPreview();
+        }
+      }
+
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // =========================================================
+      // 5. TAB 1: CHECK-IN SCREEN RENDERING & SUBMISSION
+      // =========================================================
+      function renderCheckinScreen() {
+        const pillsContainer = document.getElementById('checkin-group-pills');
+        pillsContainer.innerHTML = '';
+
+        if (appState.groups.length === 0) {
+          pillsContainer.innerHTML = '<p class="text-xs text-slate-500">No tracker groups found. Create one in Trackers &amp; Schedules.</p>';
+          return;
+        }
+
+        if (!appState.groups.some(g => g.id === appState.activeCheckinGroupId)) {
+          appState.activeCheckinGroupId = appState.groups[0].id;
+        }
+
+        appState.groups.forEach(group => {
+          const isSelected = group.id === appState.activeCheckinGroupId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isSelected
+            ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-md shadow-indigo-600/20 whitespace-nowrap transition'
+            : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-indigo-500 whitespace-nowrap transition';
+          btn.textContent = group.name;
+          btn.addEventListener('click', () => {
+            appState.activeCheckinGroupId = group.id;
+            saveState();
+            renderCheckinScreen();
+          });
+          pillsContainer.appendChild(btn);
+        });
+
+        const activeGroup = appState.groups.find(g => g.id === appState.activeCheckinGroupId);
+        if (!activeGroup) return;
+
+        document.getElementById('active-checkin-group-name').textContent = activeGroup.name;
+        document.getElementById('active-checkin-schedule-badge').textContent = describeGroupSchedule(activeGroup.schedule);
+        document.getElementById('checkin-submit-label').textContent = `Save "${activeGroup.name}" Entry`;
+
+        const groupEntries = appState.entries.filter(e => e.groupId === activeGroup.id);
+        document.getElementById('active-checkin-last-time').textContent = groupEntries.length > 0
+          ? `Last logged: ${groupEntries[0].fullTimestamp}`
+          : 'Last logged: Never';
+
+        // Render Questions Form
+        const qList = document.getElementById('checkin-questions-list');
+        qList.innerHTML = '';
+
+        if (activeGroup.questions.length === 0) {
+          qList.innerHTML = `<div class="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/60 text-xs sm:text-sm text-center text-slate-500">This tracker group has no questions yet. Add questions in <strong>Trackers &amp; Schedules</strong>.</div>`;
+        } else {
+          activeGroup.questions.forEach((q, idx) => {
+            const box = document.createElement('div');
+            box.className = 'p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2';
+
+            const lbl = document.createElement('label');
+            lbl.className = 'block text-sm font-semibold text-slate-800 dark:text-slate-100';
+            lbl.textContent = `${idx + 1}. ${q.text}`;
+            box.appendChild(lbl);
+
+            // Quick-tap chips for mood or energy questions
+            if (q.type === 'mood' || q.type === 'energy') {
+              const chips = q.type === 'mood' ? MOOD_CHIPS : ENERGY_CHIPS;
+              const chipBar = document.createElement('div');
+              chipBar.className = 'flex flex-wrap gap-1.5 pb-0.5';
+              chips.forEach(chipVal => {
+                const cBtn = document.createElement('button');
+                cBtn.type = 'button';
+                cBtn.textContent = chipVal;
+                cBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition';
+                cBtn.addEventListener('click', () => {
+                  const inp = box.querySelector('input, textarea');
+                  inp.value = chipVal + ' — ';
+                  inp.focus();
+                });
+                chipBar.appendChild(cBtn);
+              });
+              box.appendChild(chipBar);
+            }
+
+            // Use textarea for single-question journal groups, input for multi-question quick check-ins
+            const field = activeGroup.questions.length === 1 ? document.createElement('textarea') : document.createElement('input');
+            if (field.tagName === 'TEXTAREA') {
+              field.rows = 3;
+            } else {
+              field.type = 'text';
+            }
+            field.dataset.qid = q.id;
+            field.dataset.qtext = q.text;
+            field.placeholder = 'Write your answer...';
+            field.className = 'w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500';
+            box.appendChild(field);
+
+            qList.appendChild(box);
+          });
+        }
+
+        // Render Recent Entries for this Group
+        renderGroupRecentEntries(activeGroup, groupEntries);
+      }
+
+      function renderGroupRecentEntries(group, groupEntries) {
+        document.getElementById('recent-entries-heading').textContent = `Recent "${group.name}" Logs`;
+        document.getElementById('group-entry-count-badge').textContent = `${groupEntries.length} total`;
+        document.getElementById('total-logs-pill').textContent = `${appState.entries.length} total entries`;
+
+        const listEl = document.getElementById('recent-entries-list');
+        listEl.innerHTML = '';
+
+        if (groupEntries.length === 0) {
+          listEl.innerHTML = `<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No entries recorded for <strong>${escapeHtml(group.name)}</strong> yet.</p>`;
+          return;
+        }
+
+        groupEntries.slice(0, 10).forEach(entry => {
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2';
+
+          const top = document.createElement('div');
+          top.className = 'flex items-center justify-between';
+          top.innerHTML = `<span class="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">${entry.date} • ${entry.time}</span>`;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.textContent = 'Delete';
+          delBtn.className = 'text-xs text-slate-400 hover:text-rose-500 transition';
+          delBtn.addEventListener('click', () => {
+            openModal({
+              title: 'Delete Entry?',
+              message: `Delete this "${entry.groupName}" entry from ${entry.fullTimestamp}?`,
+              confirmText: 'Delete',
+              onConfirm: () => {
+                appState.entries = appState.entries.filter(e => e.id !== entry.id);
+                saveState();
+                renderCheckinScreen();
+                showToast('Entry deleted');
+              }
+            });
+          });
+          top.appendChild(delBtn);
+          card.appendChild(top);
+
+          const body = document.createElement('div');
+          body.className = 'space-y-1 text-xs sm:text-sm';
+          Object.values(entry.answers || {}).forEach(qa => {
+            const line = document.createElement('div');
+            line.className = 'text-slate-700 dark:text-slate-300';
+            line.innerHTML = `<span class="text-slate-500 dark:text-slate-400">${escapeHtml(qa.questionText)}</span> <strong class="font-medium text-slate-900 dark:text-white">${escapeHtml(qa.answer)}</strong>`;
+            body.appendChild(line);
+          });
+          card.appendChild(body);
+          listEl.appendChild(card);
+        });
+      }
+
+      document.getElementById('checkin-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const activeGroup = appState.groups.find(g => g.id === appState.activeCheckinGroupId);
+        if (!activeGroup) return;
+
+        const fields = e.target.querySelectorAll('[data-qid]');
+        const answers = {};
+        let hasContent = false;
+
+        fields.forEach(f => {
+          const val = f.value.trim();
+          if (val) hasContent = true;
+          answers[f.dataset.qid] = {
+            questionText: f.dataset.qtext,
+            answer: val || '(Skipped)'
+          };
+        });
+
+        if (!hasContent) {
+          showToast('Please enter at least one answer before saving.', 'error');
+          return;
+        }
+
+        const now = new Date();
+        const dt = formatDateParts(now);
+
+        appState.entries.unshift({
+          id: 'ent_' + now.getTime(),
+          groupId: activeGroup.id,
+          groupName: activeGroup.name,
+          timestampMs: now.getTime(),
+          date: dt.date,
+          time: dt.time,
+          fullTimestamp: dt.full,
+          answers
+        });
+
+        saveState();
+        fields.forEach(f => { f.value = ''; });
+        document.getElementById('due-alarm-banner').classList.add('hidden');
+        renderCheckinScreen();
+        showToast(`Saved "${activeGroup.name}" at ${dt.time}!`);
+      });
+
+      // =========================================================
+      // 6. TAB 2: TRACKERS & CUSTOM SCHEDULES MANAGER
+      // =========================================================
+      document.getElementById('create-group-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('new-group-name-input');
+        const name = input.value.trim();
+        if (!name) return;
+
+        const newGroup = {
+          id: 'grp_' + Date.now(),
+          name,
+          schedule: {
+            enabled: true,
+            mode: 'onetime',
+            intervalHours: 2,
+            intervalMinutes: 0,
+            startTime: '09:00',
+            endTime: '21:00',
+            oneTime: '20:00',
+            days: [0, 1, 2, 3, 4, 5, 6]
+          },
+          questions: [
+            { id: 'q_' + Date.now() + '_1', text: 'What is my main reflection or note right now?', type: 'text' }
+          ]
+        };
+
+        appState.groups.push(newGroup);
+        appState.activeCheckinGroupId = newGroup.id;
+        saveState();
+        input.value = '';
+        renderTrackerGroupsManager();
+        showToast(`Tracker group "${name}" created!`);
+      });
+
+      function renderTrackerGroupsManager() {
+        const container = document.getElementById('tracker-groups-container');
+        container.innerHTML = '';
+
+        appState.groups.forEach((group, gIdx) => {
+          const card = document.createElement('section');
+          card.className = 'rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 shadow-sm space-y-4';
+
+          // Group Header (Name + Rename + Delete + Active Toggle)
+          const header = document.createElement('div');
+          header.className = 'flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800';
+
+          const titleArea = document.createElement('div');
+          titleArea.className = 'flex items-center gap-2';
+          titleArea.innerHTML = `<h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">${escapeHtml(group.name)}</h3>`;
+
+          const renameBtn = document.createElement('button');
+          renameBtn.type = 'button';
+          renameBtn.textContent = 'Rename';
+          renameBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white transition';
+          renameBtn.onclick = () => {
+            openModal({
+              title: 'Rename Tracker Group',
+              message: 'Enter a new name for this tracker group:',
+              showInput: true,
+              defaultValue: group.name,
+              confirmText: 'Save Name',
+              onConfirm: (newName) => {
+                const trimmed = newName.trim();
+                if (!trimmed) return;
+                group.name = trimmed;
+                saveState();
+                renderTrackerGroupsManager();
+                showToast('Group renamed');
+              }
+            });
+          };
+          titleArea.appendChild(renameBtn);
+
+          const rightControls = document.createElement('div');
+          rightControls.className = 'flex items-center gap-2';
+
+          // Enable/Disable Reminder Toggle
+          const enableLabel = document.createElement('label');
+          enableLabel.className = 'inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800';
+          const enableCb = document.createElement('input');
+          enableCb.type = 'checkbox';
+          enableCb.checked = group.schedule.enabled;
+          enableCb.className = 'rounded text-indigo-600 focus:ring-indigo-500';
+          enableCb.onchange = () => {
+            group.schedule.enabled = enableCb.checked;
+            saveState();
+            checkSchedulesAndUpdateCountdown();
+            showToast(`${group.name} reminders ${enableCb.checked ? 'enabled' : 'paused'}`);
+          };
+          enableLabel.append(enableCb, document.createTextNode('Alarm On'));
+          rightControls.appendChild(enableLabel);
+
+          if (appState.groups.length > 1) {
+            const delGroupBtn = document.createElement('button');
+            delGroupBtn.type = 'button';
+            delGroupBtn.textContent = 'Delete Group';
+            delGroupBtn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-medium text-rose-500 hover:bg-rose-500/10 transition';
+            delGroupBtn.onclick = () => {
+              openModal({
+                title: `Delete "${group.name}"?`,
+                message: 'This removes the tracker group and its questions. Past logged entries remain in your JSON backup.',
+                confirmText: 'Delete Group',
+                onConfirm: () => {
+                  appState.groups.splice(gIdx, 1);
+                  if (appState.activeCheckinGroupId === group.id) {
+                    appState.activeCheckinGroupId = appState.groups[0].id;
+                  }
+                  saveState();
+                  renderTrackerGroupsManager();
+                  showToast('Tracker group deleted');
+                }
+              });
+            };
+            rightControls.appendChild(delGroupBtn);
+          }
+
+          header.append(titleArea, rightControls);
+          card.appendChild(header);
+
+          // =====================================================
+          // SCHEDULE CONFIGURATION (MODE A: INTERVAL | MODE B: ONE-TIME)
+          // =====================================================
+          const schedBox = document.createElement('div');
+          schedBox.className = 'p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-3';
+
+          // Mode Selector Pills
+          const modeRow = document.createElement('div');
+          modeRow.className = 'flex flex-wrap items-center justify-between gap-2';
+          modeRow.innerHTML = `<span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Reminder Schedule Mode</span>`;
+
+          const modeToggleWrap = document.createElement('div');
+          modeToggleWrap.className = 'inline-flex rounded-xl bg-slate-200/80 dark:bg-slate-800 p-1';
+
+          const btnInterval = document.createElement('button');
+          btnInterval.type = 'button';
+          btnInterval.textContent = 'Custom Interval';
+          btnInterval.className = group.schedule.mode === 'interval'
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition'
+            : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 transition';
+          btnInterval.onclick = () => {
+            group.schedule.mode = 'interval';
+            saveState();
+            renderTrackerGroupsManager();
+          };
+
+          const btnOneTime = document.createElement('button');
+          btnOneTime.type = 'button';
+          btnOneTime.textContent = 'One-Time Schedule';
+          btnOneTime.className = group.schedule.mode === 'onetime'
+            ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white shadow-sm transition'
+            : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 transition';
+          btnOneTime.onclick = () => {
+            group.schedule.mode = 'onetime';
+            saveState();
+            renderTrackerGroupsManager();
+          };
+
+          modeToggleWrap.append(btnInterval, btnOneTime);
+          modeRow.appendChild(modeToggleWrap);
+          schedBox.appendChild(modeRow);
+
+          // Mode-specific Inputs
+          const inputsGrid = document.createElement('div');
+          inputsGrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1';
+
+          if (group.schedule.mode === 'interval') {
+            // Custom Hours + Minutes
+            const everyDiv = document.createElement('div');
+            everyDiv.innerHTML = `<label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Repeat Every (Hours &amp; Minutes)</label>`;
+            const hmRow = document.createElement('div');
+            hmRow.className = 'flex items-center gap-2';
+
+            const hrInp = document.createElement('input');
+            hrInp.type = 'number';
+            hrInp.min = '0';
+            hrInp.max = '23';
+            hrInp.value = group.schedule.intervalHours;
+            hrInp.className = 'w-20 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold';
+            hrInp.onchange = () => {
+              group.schedule.intervalHours = Math.max(0, Math.min(23, Number(hrInp.value) || 0));
+              if (group.schedule.intervalHours === 0 && group.schedule.intervalMinutes === 0) {
+                group.schedule.intervalMinutes = 30;
+              }
+              saveState();
+              checkSchedulesAndUpdateCountdown();
+            };
+
+            const minInp = document.createElement('input');
+            minInp.type = 'number';
+            minInp.min = '0';
+            minInp.max = '59';
+            minInp.value = group.schedule.intervalMinutes;
+            minInp.className = 'w-20 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold';
+            minInp.onchange = () => {
+              group.schedule.intervalMinutes = Math.max(0, Math.min(59, Number(minInp.value) || 0));
+              if (group.schedule.intervalHours === 0 && group.schedule.intervalMinutes === 0) {
+                group.schedule.intervalMinutes = 15;
+              }
+              saveState();
+              checkSchedulesAndUpdateCountdown();
+            };
+
+            hmRow.append(
+              hrInp,
+              Object.assign(document.createElement('span'), { textContent: 'hr', className: 'text-xs text-slate-500' }),
+              minInp,
+              Object.assign(document.createElement('span'), { textContent: 'min', className: 'text-xs text-slate-500' })
+            );
+            everyDiv.appendChild(hmRow);
+
+            // Active Window Start - End
+            const windowDiv = document.createElement('div');
+            windowDiv.innerHTML = `<label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Active Window (Start → End)</label>`;
+            const winRow = document.createElement('div');
+            winRow.className = 'flex items-center gap-2';
+
+            const startInp = document.createElement('input');
+            startInp.type = 'time';
+            startInp.value = group.schedule.startTime;
+            startInp.className = 'px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium';
+            startInp.onchange = () => {
+              group.schedule.startTime = startInp.value || '08:00';
+              saveState();
+              checkSchedulesAndUpdateCountdown();
+            };
+
+            const endInp = document.createElement('input');
+            endInp.type = 'time';
+            endInp.value = group.schedule.endTime;
+            endInp.className = 'px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium';
+            endInp.onchange = () => {
+              group.schedule.endTime = endInp.value || '22:00';
+              saveState();
+              checkSchedulesAndUpdateCountdown();
+            };
+
+            winRow.append(
+              startInp,
+              Object.assign(document.createElement('span'), { textContent: 'to', className: 'text-xs text-slate-500' }),
+              endInp
+            );
+            windowDiv.appendChild(winRow);
+            inputsGrid.append(everyDiv, windowDiv);
+          } else {
+            // Mode B: One-Time Exact Clock Time
+            const timeDiv = document.createElement('div');
+            timeDiv.innerHTML = `<label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Exact Reminder Time (Once per selected day)</label>`;
+            const timeInp = document.createElement('input');
+            timeInp.type = 'time';
+            timeInp.value = group.schedule.oneTime;
+            timeInp.className = 'px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold';
+            timeInp.onchange = () => {
+              group.schedule.oneTime = timeInp.value || '20:00';
+              saveState();
+              checkSchedulesAndUpdateCountdown();
+              showToast(`Time updated to ${formatMinutesTo12h(group.schedule.oneTime)}`);
+            };
+            timeDiv.appendChild(timeInp);
+            inputsGrid.appendChild(timeDiv);
+          }
+          schedBox.appendChild(inputsGrid);
+
+          // Days of the Week Selector Pills (Sun - Sat)
+          const daysSection = document.createElement('div');
+          daysSection.className = 'pt-1';
+          const daysHeader = document.createElement('div');
+          daysHeader.className = 'flex items-center justify-between mb-1.5';
+          daysHeader.innerHTML = `<span class="text-xs text-slate-500 dark:text-slate-400">Active Days of the Week</span>`;
+
+          const everyDayBtn = document.createElement('button');
+          everyDayBtn.type = 'button';
+          everyDayBtn.textContent = group.schedule.days.length === 7 ? 'All 7 Days Selected' : 'Select Every Day';
+          everyDayBtn.className = 'text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline';
+          everyDayBtn.onclick = () => {
+            group.schedule.days = [0, 1, 2, 3, 4, 5, 6];
+            saveState();
+            renderTrackerGroupsManager();
+          };
+          daysHeader.appendChild(everyDayBtn);
+          daysSection.appendChild(daysHeader);
+
+          const pillsRow = document.createElement('div');
+          pillsRow.className = 'flex flex-wrap gap-1.5';
+          DAY_NAMES.forEach((dayLabel, dayIndex) => {
+            const active = group.schedule.days.includes(dayIndex);
+            const dBtn = document.createElement('button');
+            dBtn.type = 'button';
+            dBtn.textContent = dayLabel;
+            dBtn.className = active
+              ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white shadow-sm transition'
+              : 'px-3 py-1.5 rounded-xl text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-indigo-500 transition';
+            dBtn.onclick = () => {
+              if (group.schedule.days.includes(dayIndex)) {
+                group.schedule.days = group.schedule.days.filter(d => d !== dayIndex);
+              } else {
+                group.schedule.days = [...group.schedule.days, dayIndex].sort((a, b) => a - b);
+              }
+              saveState();
+              renderTrackerGroupsManager();
+            };
+            pillsRow.appendChild(dBtn);
+          });
+          daysSection.appendChild(pillsRow);
+          schedBox.appendChild(daysSection);
+          card.appendChild(schedBox);
+
+          // =====================================================
+          // QUESTIONS INSIDE THIS TRACKER GROUP
+          // =====================================================
+          const qSection = document.createElement('div');
+          qSection.className = 'space-y-2.5';
+          qSection.innerHTML = `<div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Questions inside "${escapeHtml(group.name)}" (${group.questions.length})</div>`;
+
+          group.questions.forEach((q, qIdx) => {
+            const qRow = document.createElement('div');
+            qRow.className = 'p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2';
+
+            const qInfo = document.createElement('div');
+            qInfo.className = 'min-w-0 flex-1';
+            const typeTag = q.type === 'mood' ? 'Mood 1–5 + Note' : q.type === 'energy' ? 'Energy 1–5 + Note' : 'Text';
+            qInfo.innerHTML = `
+              <div class="text-xs sm:text-sm font-medium text-slate-900 dark:text-white truncate">${qIdx + 1}. ${escapeHtml(q.text)}</div>
+              <span class="inline-block mt-0.5 text-[10px] px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400">${typeTag}</span>
+            `;
+
+            const qBtns = document.createElement('div');
+            qBtns.className = 'flex items-center gap-1 shrink-0';
+
+            const upB = document.createElement('button');
+            upB.type = 'button';
+            upB.textContent = '↑';
+            upB.disabled = qIdx === 0;
+            upB.className = 'p-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30';
+            upB.onclick = () => {
+              [group.questions[qIdx - 1], group.questions[qIdx]] = [group.questions[qIdx], group.questions[qIdx - 1]];
+              saveState();
+              renderTrackerGroupsManager();
+            };
+
+            const dnB = document.createElement('button');
+            dnB.type = 'button';
+            dnB.textContent = '↓';
+            dnB.disabled = qIdx === group.questions.length - 1;
+            dnB.className = 'p-1.5 rounded-lg text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 disabled:opacity-30';
+            dnB.onclick = () => {
+              [group.questions[qIdx + 1], group.questions[qIdx]] = [group.questions[qIdx], group.questions[qIdx + 1]];
+              saveState();
+              renderTrackerGroupsManager();
+            };
+
+            const edB = document.createElement('button');
+            edB.type = 'button';
+            edB.textContent = 'Edit';
+            edB.className = 'px-2 py-1 rounded-lg text-xs font-medium bg-slate-200/80 dark:bg-slate-800 hover:bg-indigo-600 hover:text-white transition';
+            edB.onclick = () => {
+              openModal({
+                title: 'Edit Question',
+                message: `Update question inside "${group.name}":`,
+                showInput: true,
+                defaultValue: q.text,
+                confirmText: 'Save',
+                onConfirm: (txt) => {
+                  if (!txt.trim()) return;
+                  group.questions[qIdx].text = txt.trim();
+                  saveState();
+                  renderTrackerGroupsManager();
+                  showToast('Question updated');
+                }
+              });
+            };
+
+            const rmB = document.createElement('button');
+            rmB.type = 'button';
+            rmB.textContent = '✕';
+            rmB.className = 'p-1.5 rounded-lg text-xs text-rose-500 hover:bg-rose-500/10';
+            rmB.onclick = () => {
+              openModal({
+                title: 'Remove Question?',
+                message: `Remove "${q.text}" from "${group.name}"? Past answers remain safe in your export data.`,
+                confirmText: 'Remove',
+                onConfirm: () => {
+                  group.questions.splice(qIdx, 1);
+                  saveState();
+                  renderTrackerGroupsManager();
+                  showToast('Question removed');
+                }
+              });
+            };
+
+            qBtns.append(upB, dnB, edB, rmB);
+            qRow.append(qInfo, qBtns);
+            qSection.appendChild(qRow);
+          });
+
+          // Inline Add Question Form for this Group
+          const addQForm = document.createElement('form');
+          addQForm.className = 'flex flex-col sm:flex-row gap-2 pt-1';
+          const addQInput = document.createElement('input');
+          addQInput.type = 'text';
+          addQInput.required = true;
+          addQInput.placeholder = `Add a new question to "${group.name}"...`;
+          addQInput.className = 'flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500';
+
+          const addQType = document.createElement('select');
+          addQType.className = 'px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium';
+          addQType.innerHTML = `
+            <option value="text">Text Answer</option>
+            <option value="mood">Mood 1–5 + Note</option>
+            <option value="energy">Energy 1–5 + Note</option>
+          `;
+
+          const addQSubmit = document.createElement('button');
+          addQSubmit.type = 'submit';
+          addQSubmit.textContent = '+ Add Question';
+          addQSubmit.className = 'px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shrink-0';
+
+          addQForm.onsubmit = (ev) => {
+            ev.preventDefault();
+            const text = addQInput.value.trim();
+            if (!text) return;
+            group.questions.push({
+              id: 'q_' + Date.now(),
+              text,
+              type: addQType.value
+            });
+            saveState();
+            renderTrackerGroupsManager();
+            showToast(`Added question to "${group.name}"`);
+          };
+
+          addQForm.append(addQInput, addQType, addQSubmit);
+          qSection.appendChild(addQForm);
+          card.appendChild(qSection);
+
+          container.appendChild(card);
+        });
+      }
+
+      // =========================================================
+      // 7. TAB 3: TWO-LEVEL .TXT EXTRACTION & JSON BACKUP
+      // =========================================================
+      function populateExportSelectors() {
+        const groupSelect = document.getElementById('export-group-select');
+        const prevGroupId = groupSelect.value;
+        groupSelect.innerHTML = '';
+
+        appState.groups.forEach(g => {
+          const opt = document.createElement('option');
+          opt.value = g.id;
+          opt.textContent = g.name;
+          groupSelect.appendChild(opt);
+        });
+
+        // Also include any historical deleted group IDs present in entries
+        const knownIds = new Set(appState.groups.map(g => g.id));
+        appState.entries.forEach(e => {
+          if (e.groupId && !knownIds.has(e.groupId)) {
+            knownIds.add(e.groupId);
+            const opt = document.createElement('option');
+            opt.value = e.groupId;
+            opt.textContent = `${e.groupName || 'Archived Group'} (Archived)`;
+            groupSelect.appendChild(opt);
+          }
+        });
+
+        if ([...groupSelect.options].some(o => o.value === prevGroupId)) {
+          groupSelect.value = prevGroupId;
+        }
+
+        populateExportQuestionsForSelectedGroup();
+      }
+
+      function populateExportQuestionsForSelectedGroup() {
+        const selectedGroupId = document.getElementById('export-group-select').value;
+        const qSelect = document.getElementById('export-question-select');
+        const prevQId = qSelect.value;
+        qSelect.innerHTML = '<option value="ALL">All Questions in this Group</option>';
+
+        const seenQuestions = new Map();
+        const groupObj = appState.groups.find(g => g.id === selectedGroupId);
+        if (groupObj) {
+          groupObj.questions.forEach(q => seenQuestions.set(q.id, q.text));
+        }
+        // Include any historical questions logged under this group
+        appState.entries
+          .filter(e => e.groupId === selectedGroupId)
+          .forEach(e => {
+            Object.entries(e.answers || {}).forEach(([qid, qa]) => {
+              if (!seenQuestions.has(qid)) seenQuestions.set(qid, qa.questionText);
+            });
+          });
+
+        seenQuestions.forEach((qText, qId) => {
+          const opt = document.createElement('option');
+          opt.value = qId;
+          opt.textContent = `ONLY: ${qText}`;
+          qSelect.appendChild(opt);
+        });
+
+        if ([...qSelect.options].some(o => o.value === prevQId)) {
+          qSelect.value = prevQId;
+        }
+      }
+
+      function slugify(str) {
+        return String(str)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 28) || 'export';
+      }
+
+      function buildExportTxt() {
+        const groupSelect = document.getElementById('export-group-select');
+        const qSelect = document.getElementById('export-question-select');
+        const rangeSelect = document.getElementById('export-range-select');
+
+        const selectedGroupId = groupSelect.value;
+        const selectedGroupName = groupSelect.options[groupSelect.selectedIndex]?.text || 'Tracker';
+        const selectedQId = qSelect.value;
+        const rangeVal = rangeSelect.value;
+        const rangeLabel = rangeSelect.options[rangeSelect.selectedIndex]?.text || 'All Time';
+
+        const nowMs = Date.now();
+        const cutoffMs = rangeVal === 'ALL' ? 0 : nowMs - Number(rangeVal) * 24 * 60 * 60 * 1000;
+
+        // Filter entries for this group & date range, sorted oldest -> newest
+        const matchingEntries = appState.entries
+          .filter(e => e.groupId === selectedGroupId && e.timestampMs >= cutoffMs)
+          .slice()
+          .reverse();
+
+        const lines = [];
+        lines.push('============================================================');
+        lines.push(`PULSELOG REPORT — ${selectedGroupName.toUpperCase()}`);
+        lines.push(`Generated On : ${formatDateParts(new Date()).full}`);
+        lines.push(`Date Range   : ${rangeLabel}`);
+
+        const groupSlug = slugify(selectedGroupName);
+        const rangeSlug = rangeVal === 'ALL' ? 'alltime' : `${rangeVal}days`;
+
+        if (selectedQId === 'ALL') {
+          lines.push(`Scope        : All Questions in "${selectedGroupName}"`);
+          lines.push(`Total Logs   : ${matchingEntries.length}`);
+          lines.push('============================================================\n');
+
+          if (matchingEntries.length === 0) {
+            lines.push('No entries recorded for this group in the selected date range.');
+          } else {
+            matchingEntries.forEach(entry => {
+              lines.push(`[${entry.date} | ${entry.time}]`);
+              Object.values(entry.answers || {}).forEach(qa => {
+                lines.push(`  • ${qa.questionText}`);
+                lines.push(`    -> ${qa.answer}`);
+              });
+              lines.push('');
+            });
+          }
+
+          return {
+            text: lines.join('\n'),
+            count: matchingEntries.length,
+            filename: `${groupSlug}_all-questions_${rangeSlug}.txt`
+          };
+        } else {
+          const questionTitle = qSelect.options[qSelect.selectedIndex]?.text.replace(/^ONLY:\s*/, '') || 'Question';
+          const extractedRows = [];
+
+          matchingEntries.forEach(entry => {
+            if (entry.answers && entry.answers[selectedQId]) {
+              extractedRows.push({
+                date: entry.date,
+                time: entry.time,
+                answer: entry.answers[selectedQId].answer
+              });
+            }
+          });
+
+          lines.push(`Question     : "${questionTitle}"`);
+          lines.push(`Total Answers: ${extractedRows.length}`);
+          lines.push('============================================================\n');
+
+          if (extractedRows.length === 0) {
+            lines.push('No recorded answers for this question in the selected date range.');
+          } else {
+            let lastDate = '';
+            extractedRows.forEach(row => {
+              if (row.date !== lastDate) {
+                if (lastDate !== '') lines.push('');
+                lastDate = row.date;
+                lines.push(`--- ${row.date} ---`);
+              }
+              lines.push(`  [${row.time}]  ${row.answer}`);
+            });
+          }
+
+          const qSlug = slugify(questionTitle);
+          return {
+            text: lines.join('\n'),
+            count: extractedRows.length,
+            filename: `${groupSlug}_${qSlug}_${rangeSlug}.txt`
+          };
+        }
+      }
+
+      function refreshTxtPreview() {
+        const { text, count } = buildExportTxt();
+        document.getElementById('txt-preview-box').textContent = text;
+        document.getElementById('export-count-label').textContent = `${count} matching record${count === 1 ? '' : 's'}`;
+      }
+
+      document.getElementById('export-group-select').addEventListener('change', () => {
+        populateExportQuestionsForSelectedGroup();
+        refreshTxtPreview();
+      });
+      document.getElementById('export-question-select').addEventListener('change', refreshTxtPreview);
+      document.getElementById('export-range-select').addEventListener('change', refreshTxtPreview);
+
+      document.getElementById('download-txt-btn').addEventListener('click', () => {
+        const { text, filename } = buildExportTxt();
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${filename}`);
+      });
+
+      document.getElementById('copy-txt-btn').addEventListener('click', () => {
+        const { text } = buildExportTxt();
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Copied formatted text to clipboard!');
+        } catch (err) {
+          showToast('Copy failed', 'error');
+        }
+        document.body.removeChild(ta);
+      });
+
+      // Full JSON Backup Export
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const backupObj = {
+          app: 'PulseLog',
+          version: 2,
+          exportedAt: new Date().toISOString(),
+          groups: appState.groups,
+          entries: appState.entries
+        };
+        const dateStr = formatDateParts(new Date()).date;
+        const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pulselog-v2-backup-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Full JSON backup saved!');
+      });
+
+      // Full JSON Backup Restore (Supports both v2 grouped backups & v1 flat backups)
+      document.getElementById('import-json-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+
+            if (Array.isArray(parsed.groups) && Array.isArray(parsed.entries)) {
+              // PulseLog v2 backup
+              appState.groups = parsed.groups;
+              appState.entries = parsed.entries;
+              appState.activeCheckinGroupId = appState.groups[0]?.id || null;
+            } else if (Array.isArray(parsed.questions) && Array.isArray(parsed.entries)) {
+              // Migrate PulseLog v1 backup into "Daily Habit" group
+              const targetGroup = appState.groups[0] || createDefaultGroups()[0];
+              targetGroup.questions = parsed.questions;
+              const migratedEntries = parsed.entries.map(oldEntry => ({
+                ...oldEntry,
+                groupId: targetGroup.id,
+                groupName: targetGroup.name
+              }));
+              appState.entries = [...migratedEntries, ...appState.entries];
+              appState.activeCheckinGroupId = targetGroup.id;
+            } else {
+              throw new Error('Unrecognized backup structure');
+            }
+
+            saveState();
+            renderCheckinScreen();
+            populateExportSelectors();
+            refreshTxtPreview();
+            showToast(`Restored ${appState.entries.length} entries successfully!`);
+          } catch (err) {
+            showToast('Invalid backup JSON file.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // =========================================================
+      // 8. BOOTSTRAP APPLICATION
+      // =========================================================
+      loadState();
+      switchTab('checkin');
+      checkSchedulesAndUpdateCountdown();
+      setInterval(checkSchedulesAndUpdateCountdown, 1000);
+    })();
+  </script>
+</body>
+</html>

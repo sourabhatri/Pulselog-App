@@ -1,0 +1,30 @@
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Gradle / Build cache
+.gradle/
+build/
+app/build/
+!gradle/wrapper/gradle-wrapper.properties
+
+# Local configuration
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keystores (never commit signing keys)
+*.jks
+*.keystore
+
+# macOS / OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PulseLog</string>
+    <string name="alarms_button">Alarms</string>
+    <string name="alarm_channel_name">PulseLog Check-in Alarms</string>
+    <string name="alarm_channel_desc">Persistent 30-second alarm audio for scheduled PulseLog check-ins.</string>
+    <string name="missed_channel_name">Missed Check-ins</string>
+    <string name="missed_channel_desc">Quiet reminders shown if a 30-second alarm stops automatically.</string>
+    <string name="open_pulselog">Open PulseLog</string>
+    <string name="dismiss">Dismiss</string>
+</resources>
